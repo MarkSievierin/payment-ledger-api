@@ -1,10 +1,11 @@
 using Microsoft.EntityFrameworkCore;
 using PaymentLedger.Domain.Fees;
 using PaymentLedger.Infrastructure.Persistence.Entities;
+using PaymentLedger.Application.Abstractions;
 
 namespace PaymentLedger.Infrastructure.Persistence;
 
-public sealed class FeeRateStore(PaymentLedgerDbContext db)
+public sealed class FeeRateStore(PaymentLedgerDbContext db) : IFeeRateProvider
 {
     public async Task<FeeRate?> GetApplicableAsync(
         string feeType,
