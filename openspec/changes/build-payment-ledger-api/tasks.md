@@ -10,9 +10,9 @@
 
 ## 2. Persistence, миграция и тарифы
 
-- [ ] 2.1 Добавить integration tests для схемы, unique `provider_event_id`, create-or-get duplicate event и повторного запуска seeder-а; проверить, что тесты описывают ожидаемый контракт до реализации persistence.
-- [ ] 2.2 Добавить EF Core PostgreSQL-модель, конфигурации, уникальные индексы, миграцию и idempotent seeder ставок `auth_fee = 150 USD` и `alert_fee = 3500 USD`; проверить зелёный результат integration tests на чистой базе.
-- [ ] 2.3 Добавить integration tests для выбора ставки по `occurredAt`, исторической ставки, пересекающихся интервалов и отклонения валюты, отличной от USD; проверить падение тестов до реализации policy.
+- [x] 2.1 Добавить integration tests для схемы, unique `provider_event_id`, create-or-get duplicate event и повторного запуска seeder-а; проверить, что тесты описывают ожидаемый контракт до реализации persistence.
+- [x] 2.2 Добавить EF Core PostgreSQL-модель, конфигурации, уникальные индексы, миграцию и idempotent seeder ставок `auth_fee = 150 USD` и `alert_fee = 3500 USD`; проверить зелёный результат integration tests на чистой базе.
+- [x] 2.3 Добавить integration tests для выбора ставки по `occurredAt`, исторической ставки, пересекающихся интервалов и отклонения валюты, отличной от USD; проверить падение тестов до реализации policy.
 - [ ] 2.4 Реализовать выбор тарифа и проверку непересекающихся интервалов, а также Docker Compose, конфигурацию PostgreSQL и health check; проверить зелёные rate tests и `/health` при доступной БД.
 
 ## 3. Inbox и асинхронный worker
