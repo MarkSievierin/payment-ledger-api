@@ -19,6 +19,10 @@ public sealed class WebhookInboxStore(PaymentLedgerDbContext db) : IWebhookInbox
             return new InboxWriteResult(existing.Id, false);
         }
 
+        var status = envelope.EventType is "payment.authorized" or "payment.alerted"
+            ? WebhookEventStatus.Pending
+            : WebhookEventStatus.Unsupported;
+
         var record = new WebhookEventRecord
         {
             Id = Guid.NewGuid(),
@@ -29,7 +33,7 @@ public sealed class WebhookInboxStore(PaymentLedgerDbContext db) : IWebhookInbox
             Currency = envelope.Currency,
             OccurredAt = envelope.OccurredAt,
             Payload = envelope.Payload,
-            Status = WebhookEventStatus.Pending,
+            Status = status,
             ReceivedAt = DateTimeOffset.UtcNow
         };
 

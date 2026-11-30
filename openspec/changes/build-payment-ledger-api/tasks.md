@@ -17,8 +17,8 @@
 
 ## 3. Inbox и асинхронный worker
 
-- [ ] 3.1 Добавить integration tests для сохранения inbox, duplicate create-or-get и неизвестного event type со статусом `unsupported`; проверить отсутствие payment/ledger и отсутствие retry для unsupported.
-- [ ] 3.2 Реализовать inbox persistence и application create-or-get с unique constraint по `ProviderEventId`; проверить зелёные tests при последовательной и параллельной доставке.
+- [x] 3.1 Добавить integration tests для сохранения inbox, duplicate create-or-get и неизвестного event type со статусом `unsupported`; проверить отсутствие payment/ledger и отсутствие retry для unsupported.
+- [x] 3.2 Реализовать inbox persistence и application create-or-get с unique constraint по `ProviderEventId`; проверить зелёные tests при последовательной и параллельной доставке.
 - [ ] 3.3 Добавить unit/integration tests для `payment.authorized`, штатного `payment.alerted`, атомарного ledger и rollback; проверить падение тестов до application processing.
 - [ ] 3.4 Реализовать application processing для `payment.authorized` и `payment.alerted` в одной транзакции; проверить зелёный результат с одной и двумя комиссиями.
 - [ ] 3.5 Добавить integration tests для .NET `BackgroundService`: резервирование через PostgreSQL, конкурентные worker-и, retry и `dead_letter` после третьей ошибки.

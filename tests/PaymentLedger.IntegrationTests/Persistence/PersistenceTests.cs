@@ -75,6 +75,50 @@ public sealed class PersistenceTests : IAsyncLifetime
         Assert.Equal(1, await _db.WebhookEvents.CountAsync(item => item.ProviderEventId == "provider-event-2"));
     }
 
+    [Fact]
+    public async Task Unsupported_event_is_saved_without_being_processable()
+    {
+        var store = new WebhookInboxStore(_db);
+        var envelope = new WebhookEnvelope(
+            "provider-event-unsupported",
+            "payment.refunded",
+            "payment-3",
+            10_000,
+            "USD",
+            DateTimeOffset.UtcNow,
+            "{}");
+
+        var result = await store.CreateOrGetAsync(envelope);
+        var saved = await _db.WebhookEvents.SingleAsync(item => item.Id == result.EventId);
+
+        Assert.True(result.Created);
+        Assert.Equal(WebhookEventStatus.Unsupported, saved.Status);
+        Assert.Equal(0, saved.Attempts);
+    }
+
+    [Fact]
+    public async Task Concurrent_create_or_get_creates_one_event()
+    {
+        var envelope = new WebhookEnvelope(
+            "provider-event-concurrent",
+            "payment.authorized",
+            "payment-4",
+            10_000,
+            "USD",
+            DateTimeOffset.UtcNow,
+            "{}");
+
+        var results = await Task.WhenAll(Enumerable.Range(0, 8).Select(async _ =>
+        {
+            await using var db = CreateDb();
+            return await new WebhookInboxStore(db).CreateOrGetAsync(envelope);
+        }));
+
+        Assert.Single(results.Where(result => result.Created));
+        Assert.Single(results.Select(result => result.EventId).Distinct());
+        Assert.Equal(1, await _db.WebhookEvents.CountAsync(item => item.ProviderEventId == envelope.ProviderEventId));
+    }
+
     private static WebhookEventRecord NewEvent(Guid id, string providerEventId) => new()
     {
         Id = id,
@@ -88,4 +132,16 @@ public sealed class PersistenceTests : IAsyncLifetime
         Status = WebhookEventStatus.Pending,
         ReceivedAt = DateTimeOffset.UtcNow
     };
+
+    private static PaymentLedgerDbContext CreateDb()
+    {
+        var connectionString = Environment.GetEnvironmentVariable("PAYMENT_LEDGER_TEST_CONNECTION")
+            ?? "Host=localhost;Port=5432;Database=payment_ledger;Username=payment_ledger;Password=payment_ledger_local";
+
+        var options = new DbContextOptionsBuilder<PaymentLedgerDbContext>()
+            .UseNpgsql(connectionString)
+            .Options;
+
+        return new PaymentLedgerDbContext(options);
+    }
 }
