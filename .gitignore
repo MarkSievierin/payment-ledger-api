@@ -1,0 +1,20 @@
+## .NET
+bin/
+obj/
+TestResults/
+*.user
+*.suo
+.vs/
+
+## Local environment
+.env
+.env.*
+!.env.example
+
+## IDE
+.idea/
+.vscode/
+
+## OS
+Thumbs.db
+Desktop.ini
