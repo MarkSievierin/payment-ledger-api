@@ -1,3 +1,4 @@
+using PaymentLedger.Domain;
 using PaymentLedger.Domain.Fees;
 using PaymentLedger.Domain.Ledger;
 
@@ -9,8 +10,8 @@ public sealed class LedgerTests
     public void Payment_journal_is_balanced()
     {
         var journal = Journal.Create(
-            new LedgerEntry("psp_clearing", LedgerDirection.Debit, 10_000, "USD"),
-            new LedgerEntry("merchant_payable", LedgerDirection.Credit, 10_000, "USD"));
+            new LedgerEntry(LedgerAccount.PspClearing, LedgerDirection.Debit, 10_000, Currency.Usd),
+            new LedgerEntry(LedgerAccount.MerchantPayable, LedgerDirection.Credit, 10_000, Currency.Usd));
 
         Assert.True(journal.IsBalanced);
     }
@@ -19,8 +20,8 @@ public sealed class LedgerTests
     public void Auth_fee_is_a_separate_revenue_flow()
     {
         var journal = Journal.Create(
-            new LedgerEntry("merchant_payable", LedgerDirection.Debit, 150, "USD", "auth_fee"),
-            new LedgerEntry("platform_auth_fee_revenue", LedgerDirection.Credit, 150, "USD", "auth_fee"));
+            new LedgerEntry(LedgerAccount.MerchantPayable, LedgerDirection.Debit, 150, Currency.Usd, "auth_fee"),
+            new LedgerEntry(LedgerAccount.PlatformAuthFeeRevenue, LedgerDirection.Credit, 150, Currency.Usd, "auth_fee"));
 
         Assert.True(journal.IsBalanced);
         Assert.All(journal.Entries, entry => Assert.Equal("auth_fee", entry.FeeType));
@@ -30,8 +31,8 @@ public sealed class LedgerTests
     public void Alert_fee_is_a_separate_revenue_flow()
     {
         var journal = Journal.Create(
-            new LedgerEntry("merchant_payable", LedgerDirection.Debit, 3_500, "USD", "alert_fee"),
-            new LedgerEntry("platform_alert_fee_revenue", LedgerDirection.Credit, 3_500, "USD", "alert_fee"));
+            new LedgerEntry(LedgerAccount.MerchantPayable, LedgerDirection.Debit, 3_500, Currency.Usd, "alert_fee"),
+            new LedgerEntry(LedgerAccount.PlatformAlertFeeRevenue, LedgerDirection.Credit, 3_500, Currency.Usd, "alert_fee"));
 
         Assert.True(journal.IsBalanced);
         Assert.All(journal.Entries, entry => Assert.Equal("alert_fee", entry.FeeType));
@@ -41,22 +42,22 @@ public sealed class LedgerTests
     public void Unbalanced_journal_is_rejected()
     {
         Assert.Throws<InvalidOperationException>(() => Journal.Create(
-            new LedgerEntry("psp_clearing", LedgerDirection.Debit, 10_000, "USD"),
-            new LedgerEntry("merchant_payable", LedgerDirection.Credit, 9_999, "USD")));
+            new LedgerEntry(LedgerAccount.PspClearing, LedgerDirection.Debit, 10_000, Currency.Usd),
+            new LedgerEntry(LedgerAccount.MerchantPayable, LedgerDirection.Credit, 9_999, Currency.Usd)));
     }
 
     [Fact]
     public void Fee_rate_uses_minor_units_and_usd()
     {
-        var rate = new FeeRate("auth_fee", 150, "USD", DateTimeOffset.UtcNow);
+        var rate = new FeeRate("auth_fee", 150, Currency.Usd, DateTimeOffset.UtcNow);
 
         Assert.Equal(150, rate.AmountMinor);
-        Assert.Equal("USD", rate.Currency);
+        Assert.Equal(Currency.Usd, rate.Currency);
     }
 
     [Fact]
-    public void Non_usd_fee_rate_is_rejected()
+    public void Unknown_currency_code_is_rejected()
     {
-        Assert.Throws<ArgumentException>(() => new FeeRate("auth_fee", 150, "EUR", DateTimeOffset.UtcNow));
+        Assert.Throws<ArgumentException>(() => CurrencyCodes.Parse("EUR"));
     }
 }

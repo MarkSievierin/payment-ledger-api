@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using PaymentLedger.Application.Abstractions;
+using PaymentLedger.Domain;
 using PaymentLedger.Domain.Ledger;
 using PaymentLedger.Infrastructure.Persistence;
 using PaymentLedger.Infrastructure.Persistence.Entities;
@@ -20,17 +21,20 @@ public sealed class PaymentLedgerProcessor(PaymentLedgerDbContext db) : ILedgerP
             return;
         }
 
-        if (webhook.EventType == "payment.authorized")
+        switch (PaymentEventTypeClassifier.Classify(webhook.EventType))
         {
-            await ProcessAuthorizedAsync(webhook, cancellationToken);
-        }
-        else if (webhook.EventType == "payment.alerted")
-        {
-            await ProcessAlertedAsync(webhook, cancellationToken);
-        }
-        else
-        {
-            webhook.Status = WebhookEventStatus.Unsupported;
+            case PaymentEventType.Authorized:
+                await ProcessAuthorizedAsync(webhook, cancellationToken);
+                break;
+            case PaymentEventType.Alerted:
+                await ProcessAlertedAsync(webhook, cancellationToken);
+                break;
+            default:
+                webhook.Status = WebhookEventStatus.Unsupported;
+                webhook.ProcessedAt = DateTimeOffset.UtcNow;
+                await db.SaveChangesAsync(cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+                return;
         }
 
         webhook.Status = WebhookEventStatus.Processed;
@@ -41,6 +45,7 @@ public sealed class PaymentLedgerProcessor(PaymentLedgerDbContext db) : ILedgerP
 
     private async Task ProcessAuthorizedAsync(WebhookEventRecord webhook, CancellationToken cancellationToken)
     {
+        var currency = CurrencyCodes.Parse(webhook.Currency);
         var existingPayment = await db.Payments
             .SingleOrDefaultAsync(item => item.ProviderPaymentId == webhook.ProviderPaymentId, cancellationToken);
 
@@ -57,7 +62,7 @@ public sealed class PaymentLedgerProcessor(PaymentLedgerDbContext db) : ILedgerP
             Id = Guid.NewGuid(),
             ProviderPaymentId = webhook.ProviderPaymentId,
             AmountMinor = webhook.AmountMinor,
-            Currency = webhook.Currency,
+            Currency = currency.ToCode(),
             Status = "Authorized",
             CreatedAt = DateTimeOffset.UtcNow,
             UpdatedAt = DateTimeOffset.UtcNow
@@ -67,15 +72,16 @@ public sealed class PaymentLedgerProcessor(PaymentLedgerDbContext db) : ILedgerP
 
         AddJournal(
             payment.Id,
-            webhook.Currency,
-            new LedgerEntry("psp_clearing", LedgerDirection.Debit, webhook.AmountMinor, webhook.Currency),
-            new LedgerEntry("merchant_payable", LedgerDirection.Credit, webhook.AmountMinor, webhook.Currency),
-            new LedgerEntry("merchant_payable", LedgerDirection.Debit, authRate.AmountMinor, webhook.Currency, "auth_fee"),
-            new LedgerEntry("platform_auth_fee_revenue", LedgerDirection.Credit, authRate.AmountMinor, webhook.Currency, "auth_fee"));
+            currency,
+            new LedgerEntry(LedgerAccount.PspClearing, LedgerDirection.Debit, webhook.AmountMinor, currency),
+            new LedgerEntry(LedgerAccount.MerchantPayable, LedgerDirection.Credit, webhook.AmountMinor, currency),
+            new LedgerEntry(LedgerAccount.MerchantPayable, LedgerDirection.Debit, authRate.AmountMinor, currency, "auth_fee"),
+            new LedgerEntry(LedgerAccount.PlatformAuthFeeRevenue, LedgerDirection.Credit, authRate.AmountMinor, currency, "auth_fee"));
     }
 
     private async Task ProcessAlertedAsync(WebhookEventRecord webhook, CancellationToken cancellationToken)
     {
+        var currency = CurrencyCodes.Parse(webhook.Currency);
         var payment = await db.Payments
             .SingleOrDefaultAsync(item => item.ProviderPaymentId == webhook.ProviderPaymentId, cancellationToken)
             ?? throw new InvalidOperationException("Cannot alert a payment that does not exist.");
@@ -85,14 +91,14 @@ public sealed class PaymentLedgerProcessor(PaymentLedgerDbContext db) : ILedgerP
 
         AddJournal(
             payment.Id,
-            webhook.Currency,
-            new LedgerEntry("merchant_payable", LedgerDirection.Debit, alertRate.AmountMinor, webhook.Currency, "alert_fee"),
-            new LedgerEntry("platform_alert_fee_revenue", LedgerDirection.Credit, alertRate.AmountMinor, webhook.Currency, "alert_fee"));
+            currency,
+            new LedgerEntry(LedgerAccount.MerchantPayable, LedgerDirection.Debit, alertRate.AmountMinor, currency, "alert_fee"),
+            new LedgerEntry(LedgerAccount.PlatformAlertFeeRevenue, LedgerDirection.Credit, alertRate.AmountMinor, currency, "alert_fee"));
 
         payment.UpdatedAt = DateTimeOffset.UtcNow;
     }
 
-    private void AddJournal(Guid paymentId, string currency, params LedgerEntry[] entries)
+    private void AddJournal(Guid paymentId, Currency currency, params LedgerEntry[] entries)
     {
         var journal = Journal.Create(entries);
         var journalId = Guid.NewGuid();
@@ -102,10 +108,10 @@ public sealed class PaymentLedgerProcessor(PaymentLedgerDbContext db) : ILedgerP
             Id = Guid.NewGuid(),
             PaymentId = paymentId,
             JournalId = journalId,
-            Account = entry.Account,
+            Account = entry.Account.ToCode(),
             Direction = entry.Direction.ToString().ToLowerInvariant(),
             AmountMinor = entry.AmountMinor,
-            Currency = currency,
+            Currency = currency.ToCode(),
             FeeType = entry.FeeType,
             CreatedAt = DateTimeOffset.UtcNow
         }));

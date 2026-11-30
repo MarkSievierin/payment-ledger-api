@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using PaymentLedger.Domain;
 using PaymentLedger.Domain.Fees;
 using PaymentLedger.Infrastructure.Persistence.Entities;
 using PaymentLedger.Application.Abstractions;
@@ -22,12 +23,12 @@ public sealed class FeeRateStore(PaymentLedgerDbContext db) : IFeeRateProvider
 
         return record is null
             ? null
-            : new FeeRate(record.FeeType, record.AmountMinor, record.Currency, record.ValidFrom, record.ValidTo);
+            : new FeeRate(record.FeeType, record.AmountMinor, CurrencyCodes.Parse(record.Currency), record.ValidFrom, record.ValidTo);
     }
 
     public async Task AddAsync(FeeRateRecord record, CancellationToken cancellationToken = default)
     {
-        _ = new FeeRate(record.FeeType, record.AmountMinor, record.Currency, record.ValidFrom, record.ValidTo);
+        _ = new FeeRate(record.FeeType, record.AmountMinor, CurrencyCodes.Parse(record.Currency), record.ValidFrom, record.ValidTo);
 
         var newEnd = record.ValidTo ?? DateTimeOffset.MaxValue;
         var overlaps = await db.FeeRates.AnyAsync(

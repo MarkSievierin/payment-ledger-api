@@ -19,7 +19,7 @@ public sealed class WebhookInboxStore(PaymentLedgerDbContext db) : IWebhookInbox
             return new InboxWriteResult(existing.Id, false);
         }
 
-        var status = envelope.EventType is "payment.authorized" or "payment.alerted"
+        var status = PaymentEventTypeClassifier.Classify(envelope.EventType) is not PaymentEventType.Unsupported
             ? WebhookEventStatus.Pending
             : WebhookEventStatus.Unsupported;
 

@@ -22,7 +22,7 @@ public sealed class Journal
             throw new ArgumentException("A journal must contain entries.", nameof(entries));
         }
 
-        var currencies = entries.Select(entry => entry.Currency).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        var currencies = entries.Select(entry => entry.Currency).Distinct().ToArray();
         if (currencies.Length != 1)
         {
             throw new InvalidOperationException("A journal must use one currency.");

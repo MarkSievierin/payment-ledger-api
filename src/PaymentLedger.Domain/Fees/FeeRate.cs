@@ -1,3 +1,5 @@
+using PaymentLedger.Domain;
+
 namespace PaymentLedger.Domain.Fees;
 
 public sealed record FeeRate
@@ -5,7 +7,7 @@ public sealed record FeeRate
     public FeeRate(
         string feeType,
         long amountMinor,
-        string currency,
+        Currency currency,
         DateTimeOffset validFrom,
         DateTimeOffset? validTo = null)
     {
@@ -17,11 +19,6 @@ public sealed record FeeRate
         if (amountMinor <= 0)
         {
             throw new ArgumentOutOfRangeException(nameof(amountMinor), "Fee amount must be positive.");
-        }
-
-        if (!string.Equals(currency, "USD", StringComparison.OrdinalIgnoreCase))
-        {
-            throw new ArgumentException("Only USD fee rates are supported in the MVP.", nameof(currency));
         }
 
         if (validTo <= validFrom)
@@ -38,7 +35,7 @@ public sealed record FeeRate
 
     public string FeeType { get; }
     public long AmountMinor { get; }
-    public string Currency { get; }
+    public Currency Currency { get; }
     public DateTimeOffset ValidFrom { get; }
     public DateTimeOffset? ValidTo { get; }
 }
